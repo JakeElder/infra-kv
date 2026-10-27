@@ -1,4 +1,9 @@
 export { createRuntimeConfig } from "./client";
+export {
+  createRuntimeConfigAdapterFromEnv,
+  createRuntimeConfigFromEnv,
+} from "./env";
+export type { RuntimeConfigEnvironment } from "./env";
 export { createMemoryAdapter } from "./adapters/memory";
 export { createFileAdapter } from "./adapters/file";
 export {
@@ -19,6 +24,7 @@ export type {
   RuntimeConfigLogFields,
   RuntimeConfigLogger,
   RuntimeConfigValue,
+  RuntimeConfigValues,
   RuntimeConfigWatcher,
   RuntimeConfigWatchHandle,
 } from "./types";

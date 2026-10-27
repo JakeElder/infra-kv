@@ -5,9 +5,9 @@ Typed runtime configuration for Bun and Node applications, published as
 invalidations. File and memory backends provide the same client contract for
 local development and tests.
 
-The package has no singleton, environment access, application logger
-dependency, or telemetry dependency. Applications select an adapter and bridge
-the logger port at their composition boundary.
+The package has no singleton, implicit environment access, application logger
+dependency, or telemetry dependency. Applications pass environment settings
+and bridge the logger port at their composition boundary.
 
 ## Client
 
@@ -54,6 +54,32 @@ connection, read, document, or validation failures. Reconnection performs a
 full resynchronization. Concurrent invalidations for one key coalesce, with a
 final reread when an invalidation arrives during an active read.
 
+## Environment composition
+
+`createRuntimeConfigFromEnv` combines adapter selection and typed client
+creation. The environment object is explicit, so construction remains testable
+and no module reads global environment state:
+
+```ts
+import { createRuntimeConfigFromEnv } from "@infra/runtime-config";
+
+const runtime = createRuntimeConfigFromEnv({
+  env: process.env,
+  keys,
+});
+await runtime.start();
+```
+
+Supported settings are:
+
+- `RUNTIME_CONFIG_BACKEND=file|redis`, defaulting to `file`.
+- `RUNTIME_CONFIG_FILE`, defaulting to `./tmp/runtime-config.json`.
+- `RUNTIME_CONFIG_REDIS_DSN`, required for the Redis backend.
+- `RUNTIME_CONFIG_NAMESPACE`, required for the Redis backend.
+
+`createRuntimeConfigAdapterFromEnv` is also exported for applications that
+need to separate adapter selection from client creation.
+
 ## Backends
 
 ### Redis
@@ -99,8 +125,8 @@ RUNTIME_CONFIG_BACKEND=file
 RUNTIME_CONFIG_FILE=./tmp/runtime-config.json
 ```
 
-The application reads those settings and selects `createFileAdapter`; the
-package itself never reads them. The file contains one object keyed by logical
+The application passes those settings to the composition helper or selects
+`createFileAdapter` directly. The file contains one object keyed by logical
 configuration name:
 
 ```json
@@ -122,6 +148,51 @@ This backend is for local development, not production shared filesystems.
 for tests. Setting `undefined` removes the key and returns it to its default on
 the next refresh. Validation and watcher behavior remain in the same core used
 by Redis and file backends.
+
+## React
+
+`@infra/runtime-config/react` creates a typed provider and hook from the same
+application-owned key definitions:
+
+```tsx
+"use client";
+
+import { createReactRuntimeConfig } from "@infra/runtime-config/react";
+
+const reactRuntime = createReactRuntimeConfig(keys);
+export const RuntimeConfigProvider = reactRuntime.RuntimeConfigProvider;
+export const useRuntimeConfig = reactRuntime.useRuntimeConfig;
+```
+
+Use explicit exports rather than destructured exports so RSC tooling can
+recognize the client references. A server component supplies public initial
+values and an SSE endpoint:
+
+```tsx
+<RuntimeConfigProvider
+  initialValues={{ "maintenance-mode": runtime.get("maintenance-mode") }}
+  endpoint="/api/runtime-config"
+>
+  <MaintenanceModeValue />
+</RuntimeConfigProvider>
+```
+
+A client component reads a typed value:
+
+```tsx
+const enabled = useRuntimeConfig("maintenance-mode");
+```
+
+The provider owns one `EventSource`. SSE messages are JSON objects containing
+one or more changed key values, for example
+`{"maintenance-mode":true}`. Unknown keys and invalid values are ignored,
+retaining the last known good browser state. Reconnects must receive a current
+snapshot from the application endpoint. Only expose public values through the
+provider and endpoint. The endpoint must remain available while maintenance
+mode is enabled so clients can observe recovery.
+
+The React entrypoint has a React peer dependency and does not import the Node
+or Redis entrypoint.
 
 ## Logging and errors
 

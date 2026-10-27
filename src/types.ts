@@ -15,6 +15,12 @@ export type RuntimeConfigValue<
   Key extends keyof Definitions,
 > = Static<Definitions[Key]["schema"]>;
 
+export type RuntimeConfigValues<
+  Definitions extends RuntimeConfigKeyDefinitions,
+> = {
+  readonly [Key in keyof Definitions]: RuntimeConfigValue<Definitions, Key>;
+};
+
 export type RuntimeConfigConnectionState =
   "connected" | "disconnected" | "reconnected";
 
