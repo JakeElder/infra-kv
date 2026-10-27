@@ -22,7 +22,7 @@
   },
   "scripts": {
     "clean": "rm -rf dist",
-    "build": "bun run clean && bun build src/index.ts --target=node --format=esm --packages=external --outfile=dist/index.js && bun build src/react.ts --target=browser --format=esm --packages=external --banner='\"use client\";' --outfile=dist/react.js && tsc -p tsconfig.build.json",
+    "build": "bun scripts/build.ts",
     "test": "bun test",
     "test:redis": "bun test tests/redis.test.ts",
     "typecheck": "tsc --noEmit",
