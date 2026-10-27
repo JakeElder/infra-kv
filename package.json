@@ -1,0 +1,38 @@
+{
+  "name": "@infra/runtime-config",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "registry": "http://10.10.0.31:3000/api/packages/infra/npm/"
+  },
+  "scripts": {
+    "clean": "rm -rf dist",
+    "build": "bun run clean && bun build src/index.ts --target=node --format=esm --packages=external --outfile=dist/index.js && tsc -p tsconfig.build.json",
+    "test": "bun test",
+    "test:redis": "bun test tests/redis.test.ts",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write src tests",
+    "format:check": "prettier --check src tests"
+  },
+  "dependencies": {
+    "@sinclair/typebox": "^0.34.52",
+    "ioredis": "^6.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "bun-types": "^1.4.4",
+    "prettier": "^3.9.10",
+    "typescript": "^7.0.2"
+  }
+}

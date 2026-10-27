@@ -1,0 +1,76 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { Redis } from "ioredis";
+import { Type } from "@sinclair/typebox";
+import {
+  createRedisAdapter,
+  createRuntimeConfig,
+  runtimeConfigRedisChannel,
+  runtimeConfigRedisKey,
+} from "../src/index";
+import { eventually, testLogger } from "./helpers";
+
+const url = process.env.TEST_REDIS_URL;
+const integration = url ? describe : describe.skip;
+const closers: (() => Promise<void>)[] = [];
+const connections: Redis[] = [];
+
+afterEach(async () => {
+  for (const close of closers.splice(0)) await close();
+  await Promise.all(
+    connections.splice(0).map(async (connection) => {
+      connection.disconnect();
+    }),
+  );
+});
+
+integration("redis adapter integration", () => {
+  test("publishes invalidations, retains invalid values, and resyncs on reconnect", async () => {
+    const namespace = `test-${crypto.randomUUID()}`;
+    const key = runtimeConfigRedisKey(namespace, "maintenance-mode");
+    const channel = runtimeConfigRedisChannel(namespace);
+    const admin = new Redis(url!);
+    connections.push(admin);
+    const { log, records } = testLogger();
+    const client = createRuntimeConfig({
+      adapter: createRedisAdapter({ url: url!, namespace, retryDelayMs: 100 }),
+      keys: {
+        "maintenance-mode": { schema: Type.Boolean(), defaultValue: false },
+      },
+      log,
+    });
+    closers.push(() => client.close());
+
+    try {
+      await client.start();
+      expect(client.get("maintenance-mode")).toBe(false);
+
+      await admin
+        .multi()
+        .set(key, "true")
+        .publish(channel, "maintenance-mode")
+        .exec();
+      await eventually(() => expect(client.get("maintenance-mode")).toBe(true));
+
+      await admin.set(key, '"invalid"');
+      await admin.publish(channel, "maintenance-mode");
+      await eventually(() =>
+        expect(
+          records.some((record) => record.message.includes("invalid")),
+        ).toBe(true),
+      );
+      expect(client.get("maintenance-mode")).toBe(true);
+
+      await admin.call("CLIENT", "KILL", "TYPE", "pubsub");
+      await admin.set(key, "false");
+      await eventually(
+        () => expect(client.get("maintenance-mode")).toBe(false),
+        5_000,
+      );
+      expect(
+        records.some((record) => record.message.includes("reconnected")),
+      ).toBe(true);
+    } finally {
+      await admin.del(key);
+    }
+  }, 10_000);
+});

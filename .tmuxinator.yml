@@ -1,0 +1,7 @@
+name: "infra-runtime-config"
+tmux_options: -L infra-runtime-config
+
+windows:
+  - Vim: vim
+  - Terminal:
+  - Tests: bun test --watch

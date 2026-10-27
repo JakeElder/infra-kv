@@ -1,0 +1,102 @@
+name: release
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: self-hosted
+    if: ${{ !contains(github.event.head_commit.message, '[skip ci]') }}
+    outputs:
+      release: ${{ steps.ver.outputs.release }}
+      tag: ${{ steps.ver.outputs.tag }}
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: test + typecheck
+        run: |
+          set -e
+          SUFFIX="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          NETWORK="runtime-config-test-${SUFFIX}"
+          REDIS="runtime-config-redis-${SUFFIX}"
+          cleanup() {
+            docker rm -f "$REDIS" >/dev/null 2>&1 || true
+            docker network rm "$NETWORK" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          docker network create "$NETWORK" >/dev/null
+          docker run -d --name "$REDIS" --network "$NETWORK" \
+            redis:7.4-alpine redis-server --protected-mode no --appendonly no >/dev/null
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -e TEST_REDIS_URL="redis://${REDIS}:6379" --network "$NETWORK" \
+            -v "$PWD":/src -w /src oven/bun:1.4.3 \
+            sh -c "bun install --frozen-lockfile && bun test && bun run typecheck && bun run build && bun run format:check"
+      - name: compute next version
+        id: ver
+        run: |
+          set -e
+          CUR="$(svu current | sed 's/^v//')"
+          NEXT="$(svu next --always | sed 's/^v//')"
+          echo "current=$CUR next=$NEXT"
+          if [ "$CUR" = "$NEXT" ]; then
+            echo "no versionable commits since v$CUR - skipping release"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "release=true" >> "$GITHUB_OUTPUT"
+          echo "tag=v$NEXT" >> "$GITHUB_OUTPUT"
+          echo "version=$NEXT" >> "$GITHUB_OUTPUT"
+
+  publish-npm:
+    runs-on: self-hosted
+    needs: version
+    if: needs.version.outputs.release == 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - name: build dist
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/src -w /src \
+            oven/bun:1.4.3 sh -c "bun install --frozen-lockfile && bun run build"
+      - name: publish to gitea npm
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_WRITE_TOKEN }}
+        run: |
+          set -e
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/src -w /src \
+            -e NODE_AUTH_TOKEN \
+            node:22-slim \
+            sh -c "npm version $VERSION --no-git-tag-version --allow-same-version && npm publish"
+
+  finalize:
+    runs-on: self-hosted
+    needs: [version, publish-npm]
+    if: needs.version.outputs.release == 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: configure git
+        run: |
+          git config user.name "ci"
+          git config user.email "ci@localhost"
+      - name: changelog + version
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          git-chglog --next-tag "${{ needs.version.outputs.tag }}" -o CHANGELOG.md
+          sed -i "s|^  \"version\": .*|  \"version\": \"$VERSION\",|" package.json
+      - name: commit, tag, push
+        run: |
+          git add CHANGELOG.md package.json
+          git commit -m "chore(release): ${{ needs.version.outputs.version }} [skip ci]"
+          git tag "${{ needs.version.outputs.tag }}"
+          git push origin main
+          git push origin "${{ needs.version.outputs.tag }}"
