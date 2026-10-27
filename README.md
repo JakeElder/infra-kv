@@ -41,6 +41,9 @@ Register watchers before or after `start`. Callback failures are logged and do
 not interrupt other watchers or refreshes. `unwatch` and `close` are
 idempotent and non-throwing.
 
+Object values returned to `get` and watchers are snapshots. Mutating them does
+not alter the stored configuration or future change comparisons.
+
 `start` subscribes before hydrating all keys. Initial connection, read, document,
 or value failures reject with `HYDRATE_FAILED`; applications must not start
 serving with an assumed configuration. A missing key or missing initial file

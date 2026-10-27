@@ -10,8 +10,19 @@ export const decodeRawValue = (
   raw: string,
   key: string,
 ): DecodeResult => {
+  let document: unknown;
   try {
-    const document = JSON.parse(raw) as unknown;
+    document = JSON.parse(raw);
+  } catch {
+    return {
+      ok: false,
+      error: new RuntimeConfigError("INVALID_VALUE", {
+        cause: new Error("invalid JSON"),
+        key,
+      }),
+    };
+  }
+  try {
     return { ok: true, value: Value.Decode(schema, document) };
   } catch (error) {
     return {

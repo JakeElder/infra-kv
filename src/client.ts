@@ -71,6 +71,9 @@ class Client<
     watcher: RuntimeConfigWatcher<Definitions, Key>,
   ): RuntimeConfigWatchHandle => {
     if (this.status === "closed") throw new RuntimeConfigError("CLOSED");
+    if (!this.keysByName.has(String(key))) {
+      throw new RuntimeConfigError("INVALID_DEFINITION", { key: String(key) });
+    }
     const stored = watcher as unknown as StoredWatcher;
     const watchers = this.watchers.get(key) ?? new Set<StoredWatcher>();
     watchers.add(stored);
@@ -122,6 +125,7 @@ class Client<
       await Promise.all(
         this.keys.map((key) => this.refreshers.get(key)!.request()),
       );
+      if (this.status !== "starting") return;
       this.status = "running";
       for (const [key, watchers] of this.watchers) {
         for (const watcher of watchers) this.notifyOne(key, watcher);

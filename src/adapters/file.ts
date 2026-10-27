@@ -1,6 +1,7 @@
 import { watch, type FSWatcher } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
 import { dirname, basename } from "node:path";
+import { clearTimeout, setTimeout } from "node:timers";
 import { RuntimeConfigError } from "../errors";
 import type {
   RuntimeConfigAdapter,
@@ -55,9 +56,9 @@ export const createFileAdapter = (options: {
       let document: unknown;
       try {
         document = JSON.parse(text);
-      } catch (error) {
+      } catch {
         throw new RuntimeConfigError("INVALID_DOCUMENT", {
-          cause: error,
+          cause: new Error("invalid JSON"),
           key,
         });
       }

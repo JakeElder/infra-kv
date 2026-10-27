@@ -11,11 +11,19 @@ export class CoalescedTask {
   };
 
   private readonly drain = async (): Promise<void> => {
+    let failed = false;
+    let failure: unknown;
     try {
       while (this.requested) {
         this.requested = false;
-        await this.task();
+        try {
+          await this.task();
+        } catch (error) {
+          if (!failed) failure = error;
+          failed = true;
+        }
       }
+      if (failed) throw failure;
     } finally {
       this.running = undefined;
     }

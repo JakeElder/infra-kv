@@ -162,6 +162,69 @@ describe("runtime config core", () => {
     await client.close();
   });
 
+  test("does not resurrect when closed during initial hydration", async () => {
+    let reads = 0;
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const client = createRuntimeConfig({
+      adapter: {
+        start: async () => {},
+        read: async () => {
+          reads += 1;
+          await gate;
+          return "false";
+        },
+        close: async () => {},
+      },
+      keys,
+    });
+
+    const starting = client.start();
+    await eventually(() => expect(reads).toBe(1));
+    await client.close();
+    release!();
+    await starting;
+
+    expect(() => client.get("maintenance-mode")).toThrow("CLOSED");
+    await expect(client.start()).rejects.toThrow("CLOSED");
+  });
+
+  test("returns snapshots rather than mutable stored references", async () => {
+    const adapter = createMemoryAdapter();
+    const client = createRuntimeConfig({
+      adapter,
+      keys: {
+        settings: {
+          schema: Type.Object({ enabled: Type.Boolean() }),
+          defaultValue: { enabled: true },
+        },
+      },
+    });
+    await client.start();
+
+    const first = client.get("settings");
+    first.enabled = false;
+    expect(client.get("settings")).toEqual({ enabled: true });
+
+    client.watch("settings", (change) => {
+      change.value.enabled = false;
+    });
+    expect(client.get("settings")).toEqual({ enabled: true });
+    await client.close();
+  });
+
+  test("rejects unknown watcher keys at registration", () => {
+    const client = createRuntimeConfig({
+      adapter: createMemoryAdapter(),
+      keys,
+    });
+    expect(() => client.watch("unknown" as never, () => {})).toThrow(
+      "INVALID_DEFINITION",
+    );
+  });
+
   test("rejects invalid key definitions", () => {
     expect(() =>
       createRuntimeConfig({

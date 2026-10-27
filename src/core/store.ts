@@ -40,7 +40,7 @@ export class ConfigStore<Definitions extends RuntimeConfigKeyDefinitions> {
     const definition = this.definitions[key];
     let next: unknown;
     if (raw === undefined) {
-      next = structuredClone(definition.defaultValue);
+      next = Value.Clone(definition.defaultValue);
     } else {
       const decoded = decodeRawValue(definition.schema, raw, String(key));
       if (!decoded.ok) return { status: "invalid", error: decoded.error };
@@ -53,16 +53,18 @@ export class ConfigStore<Definitions extends RuntimeConfigKeyDefinitions> {
     if (hadPrevious && Value.Equal(previous, next)) {
       return {
         status: "unchanged",
-        value: previous as RuntimeConfigValue<Definitions, Key>,
-        previousValue: previous as RuntimeConfigValue<Definitions, Key>,
+        value: Value.Clone(previous as RuntimeConfigValue<Definitions, Key>),
+        previousValue: Value.Clone(
+          previous as RuntimeConfigValue<Definitions, Key>,
+        ),
       };
     }
 
     this.values.set(key, next);
     return {
       status: hadPrevious ? "changed" : "initialized",
-      value: next as RuntimeConfigValue<Definitions, Key>,
-      previousValue: previous,
+      value: Value.Clone(next as RuntimeConfigValue<Definitions, Key>),
+      previousValue: previous === undefined ? undefined : Value.Clone(previous),
     };
   }
 
@@ -72,6 +74,8 @@ export class ConfigStore<Definitions extends RuntimeConfigKeyDefinitions> {
     if (!this.values.has(key)) {
       throw new RuntimeConfigError("NOT_STARTED", { key: String(key) });
     }
-    return this.values.get(key) as RuntimeConfigValue<Definitions, Key>;
+    return Value.Clone(
+      this.values.get(key) as RuntimeConfigValue<Definitions, Key>,
+    );
   }
 }

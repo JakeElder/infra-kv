@@ -65,6 +65,7 @@ describe("file adapter", () => {
       ).toBe(true),
     );
     expect(client.get("maintenance-mode")).toBe(false);
+    expect(JSON.stringify(records)).not.toContain("{invalid");
 
     await writeAtomic(path, JSON.stringify({ "maintenance-mode": true }));
     await eventually(() => expect(client.get("maintenance-mode")).toBe(true));
