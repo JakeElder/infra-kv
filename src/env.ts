@@ -1,5 +1,5 @@
 import { createFileAdapter } from "./adapters/file";
-import { createRedisAdapter } from "./adapters/redis";
+import { createValkeyAdapter } from "./adapters/valkey";
 import { createRuntimeConfig } from "./client";
 import type {
   RuntimeConfigAdapter,
@@ -12,11 +12,11 @@ import type {
 export type RuntimeConfigEnvironment = {
   readonly RUNTIME_CONFIG_BACKEND?: string;
   readonly RUNTIME_CONFIG_FILE?: string;
-  readonly RUNTIME_CONFIG_REDIS_DSN?: string;
+  readonly RUNTIME_CONFIG_VALKEY_DSN?: string;
   readonly RUNTIME_CONFIG_NAMESPACE?: string;
 };
 
-/** Select a file or Redis adapter without reading global environment state. */
+/** Select a file or Valkey adapter without reading global environment state. */
 export const createRuntimeConfigAdapterFromEnv = (
   env: RuntimeConfigEnvironment,
 ): RuntimeConfigAdapter => {
@@ -26,23 +26,23 @@ export const createRuntimeConfigAdapterFromEnv = (
       path: env.RUNTIME_CONFIG_FILE ?? "./tmp/runtime-config.json",
     });
   }
-  if (backend === "redis") {
-    if (!env.RUNTIME_CONFIG_REDIS_DSN) {
+  if (backend === "valkey") {
+    if (!env.RUNTIME_CONFIG_VALKEY_DSN) {
       throw new Error(
-        "RUNTIME_CONFIG_REDIS_DSN is required when RUNTIME_CONFIG_BACKEND=redis",
+        "RUNTIME_CONFIG_VALKEY_DSN is required when RUNTIME_CONFIG_BACKEND=valkey",
       );
     }
     if (!env.RUNTIME_CONFIG_NAMESPACE) {
       throw new Error(
-        "RUNTIME_CONFIG_NAMESPACE is required when RUNTIME_CONFIG_BACKEND=redis",
+        "RUNTIME_CONFIG_NAMESPACE is required when RUNTIME_CONFIG_BACKEND=valkey",
       );
     }
-    return createRedisAdapter({
-      url: env.RUNTIME_CONFIG_REDIS_DSN,
+    return createValkeyAdapter({
+      url: env.RUNTIME_CONFIG_VALKEY_DSN,
       namespace: env.RUNTIME_CONFIG_NAMESPACE,
     });
   }
-  throw new Error("RUNTIME_CONFIG_BACKEND must be file or redis");
+  throw new Error("RUNTIME_CONFIG_BACKEND must be file or valkey");
 };
 
 /** Create a typed client from explicit environment settings and application-owned keys. */

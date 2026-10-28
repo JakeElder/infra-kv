@@ -7,10 +7,10 @@ export type { RuntimeConfigEnvironment } from "./env";
 export { createMemoryAdapter } from "./adapters/memory";
 export { createFileAdapter } from "./adapters/file";
 export {
-  createRedisAdapter,
-  runtimeConfigRedisChannel,
-  runtimeConfigRedisKey,
-} from "./adapters/redis";
+  createValkeyAdapter,
+  runtimeConfigValkeyChannel,
+  runtimeConfigValkeyKey,
+} from "./adapters/valkey";
 export { RuntimeConfigError, RuntimeConfigErrorCode } from "./errors";
 export type {
   MemoryRuntimeConfigAdapter,

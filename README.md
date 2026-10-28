@@ -1,7 +1,7 @@
 # infra-runtime-config
 
 Typed runtime configuration for Bun and Node applications, published as
-`@infra/runtime-config`. Redis holds current values and PubSub delivers change
+`@infra/runtime-config`. Valkey holds current values and PubSub delivers change
 invalidations. File and memory backends provide the same client contract for
 local development and tests.
 
@@ -39,8 +39,8 @@ await runtime.close();
 
 `watch` emits the hydrated value after `start`, then changed values only.
 Register watchers before or after `start`. Callback failures are logged and do
-not interrupt other watchers or refreshes. `unwatch` and `close` are
-idempotent and non-throwing.
+not interrupt other watchers or refreshes. `unwatch` and `close` are idempotent
+and non-throwing.
 
 Values returned by `get` and watchers are snapshots. Calling `get()` without a
 key returns the complete registry snapshot. Mutation does not alter stored
@@ -74,22 +74,22 @@ await runtime.start();
 
 Supported settings are:
 
-- `RUNTIME_CONFIG_BACKEND=file|redis`, defaulting to `file`.
+- `RUNTIME_CONFIG_BACKEND=file|valkey`, defaulting to `file`.
 - `RUNTIME_CONFIG_FILE`, defaulting to `./tmp/runtime-config.json`.
-- `RUNTIME_CONFIG_REDIS_DSN`, required for the Redis backend.
-- `RUNTIME_CONFIG_NAMESPACE`, required for the Redis backend.
+- `RUNTIME_CONFIG_VALKEY_DSN`, required for the Valkey backend.
+- `RUNTIME_CONFIG_NAMESPACE`, required for the Valkey backend.
 
 `createRuntimeConfigAdapterFromEnv` is also exported for applications that
 need to separate adapter selection from client creation.
 
 ## Backends
 
-### Redis
+### Valkey
 
 ```ts
 const runtime = createRuntimeConfig({
-  adapter: createRedisAdapter({
-    url: redisUrl,
+  adapter: createValkeyAdapter({
+    url: valkeyUrl,
     namespace: "2pm-web",
   }),
   keys,
@@ -97,7 +97,9 @@ const runtime = createRuntimeConfig({
 await runtime.start();
 ```
 
-For namespace `2pm-web` and key `maintenance-mode`, the storage contracts are:
+The adapter uses the `iovalkey` client. DSNs use the `valkey://` scheme, or
+`valkeys://` for TLS. For namespace `2pm-web` and key `maintenance-mode`, the
+storage contracts are:
 
 - Key: `runtime-config:2pm-web:maintenance-mode`
 - Channel: `runtime-config:2pm-web:changes`
@@ -116,7 +118,7 @@ PUBLISH runtime-config:2pm-web:changes maintenance-mode
 EXEC
 ```
 
-JSON strings need literal quotes in `redis-cli`, for example
+JSON strings need literal quotes in `valkey-cli`, for example
 `SET runtime-config:2pm-web:mail-lane '"mailpace"'`.
 
 Application identities need read and subscribe access only. Writer identities
@@ -152,7 +154,7 @@ This backend is for local development, not production shared filesystems.
 `createMemoryAdapter` accepts optional raw JSON values and adds `set(key, raw)`
 for tests. Setting `undefined` removes the key and returns it to its default on
 the next refresh. Validation and watcher behavior remain in the same core used
-by Redis and file backends.
+by the Valkey and file backends.
 
 ## React
 
@@ -198,7 +200,7 @@ provider and endpoint. The endpoint must remain available while maintenance
 mode is enabled so clients can observe recovery.
 
 The React entrypoint has a React peer dependency and does not import the Node
-or Redis entrypoint.
+or Valkey adapter entrypoint.
 
 ## Logging and errors
 
@@ -232,15 +234,15 @@ bun run build
 bun run format:check
 ```
 
-Unit tests need no Redis server. The Redis integration suite runs when
-`TEST_REDIS_URL` is set:
+Unit tests need no Valkey server. The Valkey integration suite runs when
+`TEST_VALKEY_URL` is set:
 
 ```sh
-TEST_REDIS_URL=redis://127.0.0.1:6379 bun run test:redis
+TEST_VALKEY_URL=valkey://127.0.0.1:6379 bun run test:valkey
 ```
 
-It requires a disposable Redis instance and covers atomic update/publication,
-invalid values, and reconnect resynchronization. CI starts an isolated Redis
+It requires a disposable Valkey instance and covers atomic update/publication,
+invalid values, and reconnect resynchronization. CI starts an isolated Valkey
 container, runs all tests and checks, then follows the `infra-email-templates`
 release model: `svu`, npm publication to Gitea, changelog, release commit, and
 tag. There is no image, Helm chart, or deployment.

@@ -36,17 +36,17 @@ describe("environment composition", () => {
     await client.close();
   });
 
-  test("requires Redis settings only for the Redis backend", () => {
+  test("requires Valkey settings only for the Valkey backend", () => {
     expect(() =>
       createRuntimeConfigAdapterFromEnv({
-        RUNTIME_CONFIG_BACKEND: "redis",
+        RUNTIME_CONFIG_BACKEND: "valkey",
         RUNTIME_CONFIG_NAMESPACE: "2pm-web",
       }),
-    ).toThrow("RUNTIME_CONFIG_REDIS_DSN is required");
+    ).toThrow("RUNTIME_CONFIG_VALKEY_DSN is required");
     expect(() =>
       createRuntimeConfigAdapterFromEnv({
-        RUNTIME_CONFIG_BACKEND: "redis",
-        RUNTIME_CONFIG_REDIS_DSN: "redis://localhost:6379",
+        RUNTIME_CONFIG_BACKEND: "valkey",
+        RUNTIME_CONFIG_VALKEY_DSN: "valkey://localhost:6379",
       }),
     ).toThrow("RUNTIME_CONFIG_NAMESPACE is required");
     expect(() =>
@@ -60,6 +60,6 @@ describe("environment composition", () => {
   test("rejects an unknown backend", () => {
     expect(() =>
       createRuntimeConfigAdapterFromEnv({ RUNTIME_CONFIG_BACKEND: "other" }),
-    ).toThrow("RUNTIME_CONFIG_BACKEND must be file or redis");
+    ).toThrow("RUNTIME_CONFIG_BACKEND must be file or valkey");
   });
 });

@@ -1,18 +1,18 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { Redis } from "ioredis";
+import { Valkey } from "iovalkey";
 import { Type } from "@sinclair/typebox";
 import {
-  createRedisAdapter,
+  createValkeyAdapter,
   createRuntimeConfig,
-  runtimeConfigRedisChannel,
-  runtimeConfigRedisKey,
+  runtimeConfigValkeyChannel,
+  runtimeConfigValkeyKey,
 } from "../src/index";
 import { eventually, testLogger } from "./helpers";
 
-const url = process.env.TEST_REDIS_URL;
+const url = process.env.TEST_VALKEY_URL;
 const integration = url ? describe : describe.skip;
 const closers: (() => Promise<void>)[] = [];
-const connections: Redis[] = [];
+const connections: Valkey[] = [];
 
 afterEach(async () => {
   for (const close of closers.splice(0)) await close();
@@ -23,16 +23,16 @@ afterEach(async () => {
   );
 });
 
-integration("redis adapter integration", () => {
+integration("valkey adapter integration", () => {
   test("publishes invalidations, retains invalid values, and resyncs on reconnect", async () => {
     const namespace = `test-${crypto.randomUUID()}`;
-    const key = runtimeConfigRedisKey(namespace, "maintenance-mode");
-    const channel = runtimeConfigRedisChannel(namespace);
-    const admin = new Redis(url!);
+    const key = runtimeConfigValkeyKey(namespace, "maintenance-mode");
+    const channel = runtimeConfigValkeyChannel(namespace);
+    const admin = new Valkey(url!);
     connections.push(admin);
     const { log, records } = testLogger();
     const client = createRuntimeConfig({
-      adapter: createRedisAdapter({ url: url!, namespace, retryDelayMs: 100 }),
+      adapter: createValkeyAdapter({ url: url!, namespace, retryDelayMs: 100 }),
       keys: {
         "maintenance-mode": { schema: Type.Boolean(), defaultValue: false },
       },

@@ -1,20 +1,22 @@
-import { Redis, type RedisOptions } from "ioredis";
+import { Valkey, type RedisOptions as ValkeyOptions } from "iovalkey";
 import { RuntimeConfigError } from "../errors";
 import type {
   RuntimeConfigAdapter,
   RuntimeConfigAdapterHandlers,
 } from "../types";
 
-/** Return the current-state Redis key for a namespaced logical key. */
-export const runtimeConfigRedisKey = (namespace: string, key: string): string =>
-  `runtime-config:${namespace}:${key}`;
+/** Return the current-state Valkey key for a namespaced logical key. */
+export const runtimeConfigValkeyKey = (
+  namespace: string,
+  key: string,
+): string => `runtime-config:${namespace}:${key}`;
 
 /** Return the PubSub invalidation channel for a namespace. */
-export const runtimeConfigRedisChannel = (namespace: string): string =>
+export const runtimeConfigValkeyChannel = (namespace: string): string =>
   `runtime-config:${namespace}:changes`;
 
-/** Create a Redis adapter with separate reader and reconnecting subscriber connections. */
-export const createRedisAdapter = (options: {
+/** Create a Valkey adapter with separate reader and reconnecting subscriber connections. */
+export const createValkeyAdapter = (options: {
   url: string;
   namespace: string;
   retryDelayMs?: number;
@@ -27,18 +29,18 @@ export const createRedisAdapter = (options: {
     throw new RuntimeConfigError("INVALID_NAMESPACE");
   }
 
-  const channel = runtimeConfigRedisChannel(options.namespace);
+  const channel = runtimeConfigValkeyChannel(options.namespace);
   const retryDelayMs = options.retryDelayMs ?? 1_000;
-  const common: RedisOptions = {
+  const common: ValkeyOptions = {
     lazyConnect: true,
     maxRetriesPerRequest: 1,
     retryStrategy: () => retryDelayMs,
   };
-  const reader = new Redis(options.url, {
+  const reader = new Valkey(options.url, {
     ...common,
     connectionName: `runtime-config:${options.namespace}:reader`,
   });
-  const subscriber = new Redis(options.url, {
+  const subscriber = new Valkey(options.url, {
     ...common,
     connectionName: `runtime-config:${options.namespace}:subscriber`,
   });
@@ -95,7 +97,7 @@ export const createRedisAdapter = (options: {
       if (closed) throw new RuntimeConfigError("CLOSED", { key });
       try {
         return (
-          (await reader.get(runtimeConfigRedisKey(options.namespace, key))) ??
+          (await reader.get(runtimeConfigValkeyKey(options.namespace, key))) ??
           undefined
         );
       } catch (error) {

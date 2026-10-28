@@ -2,13 +2,13 @@ import { EventEmitter } from "node:events";
 import { afterEach, expect, mock, test } from "bun:test";
 import type { RuntimeConfigAdapterHandlers } from "../src/types";
 
-class FakeRedis extends EventEmitter {
-  static instances: FakeRedis[] = [];
+class FakeValkey extends EventEmitter {
+  static instances: FakeValkey[] = [];
   status = "wait";
 
   constructor() {
     super();
-    FakeRedis.instances.push(this);
+    FakeValkey.instances.push(this);
   }
 
   async connect(): Promise<void> {
@@ -33,19 +33,19 @@ class FakeRedis extends EventEmitter {
 
 afterEach(() => {
   mock.restore();
-  FakeRedis.instances = [];
+  FakeValkey.instances = [];
 });
 
-test("resyncs after both Redis connections recover", async () => {
-  mock.module("ioredis", () => ({ Redis: FakeRedis }));
-  const modulePath = `../src/adapters/redis.ts?readiness=${crypto.randomUUID()}`;
-  const { createRedisAdapter } = (await import(
+test("resyncs after both Valkey connections recover", async () => {
+  mock.module("iovalkey", () => ({ Valkey: FakeValkey }));
+  const modulePath = `../src/adapters/valkey.ts?readiness=${crypto.randomUUID()}`;
+  const { createValkeyAdapter } = (await import(
     modulePath
-  )) as typeof import("../src/adapters/redis");
+  )) as typeof import("../src/adapters/valkey");
   mock.restore();
 
-  const adapter = createRedisAdapter({
-    url: "redis://unused",
+  const adapter = createValkeyAdapter({
+    url: "valkey://unused",
     namespace: "test",
   });
   let reconnections = 0;
@@ -60,7 +60,7 @@ test("resyncs after both Redis connections recover", async () => {
     },
   };
   await adapter.start([], handlers);
-  const [reader, subscriber] = FakeRedis.instances;
+  const [reader, subscriber] = FakeValkey.instances;
 
   reader.status = "reconnecting";
   subscriber.emitReady();
