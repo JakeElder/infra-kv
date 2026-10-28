@@ -31,6 +31,7 @@ const handle = runtime.watch("maintenance-mode", ({ value, previousValue }) => {
 
 await runtime.start();
 const enabled = runtime.get("maintenance-mode"); // boolean
+const snapshot = runtime.get(); // complete typed snapshot
 
 await handle.unwatch();
 await runtime.close();
@@ -41,8 +42,9 @@ Register watchers before or after `start`. Callback failures are logged and do
 not interrupt other watchers or refreshes. `unwatch` and `close` are
 idempotent and non-throwing.
 
-Object values returned to `get` and watchers are snapshots. Mutating them does
-not alter the stored configuration or future change comparisons.
+Values returned by `get` and watchers are snapshots. Calling `get()` without a
+key returns the complete registry snapshot. Mutation does not alter stored
+configuration or future comparisons.
 
 `start` subscribes before hydrating all keys. Initial connection, read, document,
 or value failures reject with `HYDRATE_FAILED`; applications must not start
@@ -114,6 +116,9 @@ PUBLISH runtime-config:2pm-web:changes maintenance-mode
 EXEC
 ```
 
+JSON strings need literal quotes in `redis-cli`, for example
+`SET runtime-config:2pm-web:mail-lane '"mailpace"'`.
+
 Application identities need read and subscribe access only. Writer identities
 are separate. Key and channel ACL patterns should be scoped to the application
 namespace.
@@ -170,17 +175,18 @@ values and an SSE endpoint:
 
 ```tsx
 <RuntimeConfigProvider
-  initialValues={{ "maintenance-mode": runtime.get("maintenance-mode") }}
+  initialValues={runtime.get()}
   endpoint="/api/runtime-config"
 >
   <MaintenanceModeValue />
 </RuntimeConfigProvider>
 ```
 
-A client component reads a typed value:
+A client component reads one value or the complete typed snapshot:
 
 ```tsx
 const enabled = useRuntimeConfig("maintenance-mode");
+const { "maintenance-mode": maintenance } = useRuntimeConfig();
 ```
 
 The provider owns one `EventSource`. SSE messages are JSON objects containing

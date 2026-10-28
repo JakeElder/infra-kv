@@ -9,6 +9,7 @@ import type {
   RuntimeConfigKeyDefinitions,
   RuntimeConfigLogger,
   RuntimeConfigValue,
+  RuntimeConfigValues,
   RuntimeConfigWatcher,
   RuntimeConfigWatchHandle,
 } from "./types";
@@ -59,15 +60,22 @@ class Client<
     return this.startPromise;
   };
 
-  get = <Key extends keyof Definitions>(
+  get(): RuntimeConfigValues<Definitions>;
+  get<Key extends keyof Definitions>(
     key: Key,
-  ): RuntimeConfigValue<Definitions, Key> => {
+  ): RuntimeConfigValue<Definitions, Key>;
+  get<Key extends keyof Definitions>(
+    key?: Key,
+  ): RuntimeConfigValues<Definitions> | RuntimeConfigValue<Definitions, Key> {
     if (this.status === "closed") throw new RuntimeConfigError("CLOSED");
     if (this.status !== "running") {
-      throw new RuntimeConfigError("NOT_STARTED", { key: String(key) });
+      throw new RuntimeConfigError(
+        "NOT_STARTED",
+        key === undefined ? {} : { key: String(key) },
+      );
     }
-    return this.store.get(key);
-  };
+    return key === undefined ? this.store.getAll() : this.store.get(key);
+  }
 
   watch = <Key extends keyof Definitions>(
     key: Key,

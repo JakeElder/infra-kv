@@ -24,9 +24,11 @@ type PartialValues<Definitions extends RuntimeConfigKeyDefinitions> = Partial<
 >;
 
 type BrowserStore<Definitions extends RuntimeConfigKeyDefinitions> = {
+  getAll(): RuntimeConfigValues<Definitions>;
   get<Key extends keyof Definitions>(
     key: Key,
   ): RuntimeConfigValue<Definitions, Key>;
+  subscribeAll(listener: () => void): () => void;
   subscribe(key: keyof Definitions, listener: () => void): () => void;
   hydrate(values: PartialValues<Definitions>): void;
   connect(endpoint: string): () => void;
@@ -37,23 +39,35 @@ const createBrowserStore = <Definitions extends RuntimeConfigKeyDefinitions>(
   initialValues: RuntimeConfigValues<Definitions>,
 ): BrowserStore<Definitions> => {
   const values: Record<string, unknown> = {};
+  let snapshot: RuntimeConfigValues<Definitions>;
   const listeners = new Map<string, Set<() => void>>();
+  const snapshotListeners = new Set<() => void>();
 
   const hydrate = (update: Record<string, unknown>): void => {
+    let changed = false;
     for (const [name, candidate] of Object.entries(update)) {
       if (!Object.hasOwn(definitions, name)) continue;
       if (!Value.Check(definitions[name].schema, candidate)) continue;
       if (Object.is(values[name], candidate)) continue;
       values[name] = Value.Clone(candidate);
+      changed = true;
       for (const listener of listeners.get(name) ?? []) listener();
     }
+    if (!changed) return;
+    snapshot = Object.freeze({ ...values }) as RuntimeConfigValues<Definitions>;
+    for (const listener of snapshotListeners) listener();
   };
 
   hydrate(initialValues as Record<string, unknown>);
 
   return {
+    getAll: () => snapshot,
     get: (key) =>
       values[String(key)] as RuntimeConfigValue<Definitions, typeof key>,
+    subscribeAll: (listener) => {
+      snapshotListeners.add(listener);
+      return () => snapshotListeners.delete(listener);
+    },
     subscribe: (key, listener) => {
       const name = String(key);
       const entries = listeners.get(name) ?? new Set<() => void>();
@@ -88,7 +102,7 @@ const createBrowserStore = <Definitions extends RuntimeConfigKeyDefinitions>(
 };
 
 /**
- * Create a typed provider and key-selecting hook from shared app schemas.
+ * Create a typed provider plus keyed and full-snapshot hooks from app schemas.
  */
 export const createReactRuntimeConfig = <
   const Definitions extends RuntimeConfigKeyDefinitions,
@@ -121,20 +135,28 @@ export const createReactRuntimeConfig = <
     return createElement(Context.Provider, { value: store }, children);
   };
 
-  const useRuntimeConfig = <Key extends keyof Definitions>(
+  function useRuntimeConfig(): RuntimeConfigValues<Definitions>;
+  function useRuntimeConfig<Key extends keyof Definitions>(
     key: Key,
-  ): RuntimeConfigValue<Definitions, Key> => {
+  ): RuntimeConfigValue<Definitions, Key>;
+  function useRuntimeConfig(key?: keyof Definitions) {
     const store = useContext(Context);
     if (!store) {
       throw new Error("useRuntimeConfig requires RuntimeConfigProvider");
     }
     const subscribe = useCallback(
-      (listener: () => void) => store.subscribe(key, listener),
+      (listener: () => void) =>
+        key === undefined
+          ? store.subscribeAll(listener)
+          : store.subscribe(key, listener),
       [store, key],
     );
-    const getSnapshot = useCallback(() => store.get(key), [store, key]);
+    const getSnapshot = useCallback(
+      () => (key === undefined ? store.getAll() : store.get(key)),
+      [store, key],
+    );
     return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-  };
+  }
 
   return { RuntimeConfigProvider, useRuntimeConfig };
 };

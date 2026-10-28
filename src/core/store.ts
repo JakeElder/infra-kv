@@ -1,6 +1,10 @@
 import { Value } from "@sinclair/typebox/value";
 import { RuntimeConfigError } from "../errors";
-import type { RuntimeConfigKeyDefinitions, RuntimeConfigValue } from "../types";
+import type {
+  RuntimeConfigKeyDefinitions,
+  RuntimeConfigValue,
+  RuntimeConfigValues,
+} from "../types";
 import { decodeRawValue } from "./decode";
 
 export type ApplyResult<
@@ -72,6 +76,14 @@ export class ConfigStore<Definitions extends RuntimeConfigKeyDefinitions> {
       value: Value.Clone(next as RuntimeConfigValue<Definitions, Key>),
       previousValue: previous === undefined ? undefined : Value.Clone(previous),
     };
+  }
+
+  /** Return immutable snapshots of every registered key. */
+  getAll(): RuntimeConfigValues<Definitions> {
+    const keys = Object.keys(this.definitions) as (keyof Definitions)[];
+    return Object.fromEntries(
+      keys.map((key) => [key, this.get(key)]),
+    ) as RuntimeConfigValues<Definitions>;
   }
 
   /**

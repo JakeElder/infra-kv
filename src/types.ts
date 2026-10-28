@@ -89,7 +89,9 @@ export interface RuntimeConfigClient<
 > {
   /** Hydrate all keys and reject if initial I/O or validation fails. */
   start(): Promise<void>;
-  /** Return an immutable snapshot after start. @throws NOT_STARTED or CLOSED. */
+  /** Return the complete immutable snapshot after start. */
+  get(): RuntimeConfigValues<Definitions>;
+  /** Return one immutable value after start. @throws NOT_STARTED or CLOSED. */
   get<Key extends keyof Definitions>(
     key: Key,
   ): RuntimeConfigValue<Definitions, Key>;

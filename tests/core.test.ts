@@ -22,8 +22,10 @@ describe("runtime config core", () => {
     client.watch("maintenance-mode", (change) => changes.push(change));
 
     expect(() => client.get("maintenance-mode")).toThrow("NOT_STARTED");
+    expect(() => client.get()).toThrow("NOT_STARTED");
     await client.start();
     expect(client.get("maintenance-mode")).toBe(false);
+    expect(client.get()).toEqual({ "maintenance-mode": false });
     expect(changes).toEqual([{ value: false, previousValue: undefined }]);
 
     adapter.set("maintenance-mode", "true");
@@ -207,6 +209,9 @@ describe("runtime config core", () => {
     const first = client.get("settings");
     first.enabled = false;
     expect(client.get("settings")).toEqual({ enabled: true });
+    const snapshot = client.get();
+    snapshot.settings.enabled = false;
+    expect(client.get()).toEqual({ settings: { enabled: true } });
 
     client.watch("settings", (change) => {
       change.value.enabled = false;

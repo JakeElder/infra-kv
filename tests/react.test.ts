@@ -36,6 +36,28 @@ describe("React runtime config", () => {
     expect(html).toContain("light:true");
   });
 
+  test("provides the complete typed snapshot", () => {
+    const { RuntimeConfigProvider, useRuntimeConfig } =
+      createReactRuntimeConfig(keys);
+    const View = () => {
+      const { "maintenance-mode": enabled, theme } = useRuntimeConfig();
+      return createElement("span", null, `${theme.name}:${String(enabled)}`);
+    };
+    const html = renderToString(
+      createElement(
+        RuntimeConfigProvider,
+        {
+          initialValues: {
+            "maintenance-mode": true,
+            theme: { name: "light" },
+          },
+        },
+        createElement(View),
+      ),
+    );
+    expect(html).toContain("light:true");
+  });
+
   test("rejects hook use without a provider", () => {
     const { useRuntimeConfig } = createReactRuntimeConfig(keys);
     const View = () => String(useRuntimeConfig("maintenance-mode"));
