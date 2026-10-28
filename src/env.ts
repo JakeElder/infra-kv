@@ -8,6 +8,7 @@ import type {
   RuntimeConfigLogger,
 } from "./types";
 
+/** Explicit environment settings accepted by the composition helpers. */
 export type RuntimeConfigEnvironment = {
   readonly RUNTIME_CONFIG_BACKEND?: string;
   readonly RUNTIME_CONFIG_FILE?: string;
@@ -15,6 +16,7 @@ export type RuntimeConfigEnvironment = {
   readonly RUNTIME_CONFIG_NAMESPACE?: string;
 };
 
+/** Select a file or Redis adapter without reading global environment state. */
 export const createRuntimeConfigAdapterFromEnv = (
   env: RuntimeConfigEnvironment,
 ): RuntimeConfigAdapter => {
@@ -43,6 +45,7 @@ export const createRuntimeConfigAdapterFromEnv = (
   throw new Error("RUNTIME_CONFIG_BACKEND must be file or redis");
 };
 
+/** Create a typed client from explicit environment settings and application-owned keys. */
 export const createRuntimeConfigFromEnv = <
   const Definitions extends RuntimeConfigKeyDefinitions,
 >(options: {

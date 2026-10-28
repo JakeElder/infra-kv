@@ -19,6 +19,9 @@ export type ApplyResult<
     }
   | { status: "invalid"; error: RuntimeConfigError };
 
+/**
+ * Validated current values and immutable snapshots for one key registry.
+ */
 export class ConfigStore<Definitions extends RuntimeConfigKeyDefinitions> {
   private readonly values = new Map<keyof Definitions, unknown>();
 
@@ -33,6 +36,9 @@ export class ConfigStore<Definitions extends RuntimeConfigKeyDefinitions> {
     }
   }
 
+  /**
+   * Apply raw JSON and return its validated transition or validation failure.
+   */
   apply<Key extends keyof Definitions>(
     key: Key,
     raw: string | undefined,
@@ -68,6 +74,9 @@ export class ConfigStore<Definitions extends RuntimeConfigKeyDefinitions> {
     };
   }
 
+  /**
+   * Return an immutable snapshot. @throws NOT_STARTED before initialization.
+   */
   get<Key extends keyof Definitions>(
     key: Key,
   ): RuntimeConfigValue<Definitions, Key> {

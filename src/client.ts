@@ -18,6 +18,9 @@ type StoredWatcher = (change: {
   previousValue: unknown;
 }) => void;
 
+/**
+ * Typed client lifecycle over hydrated state, watchers, and backend resync.
+ */
 class Client<
   Definitions extends RuntimeConfigKeyDefinitions,
 > implements RuntimeConfigClient<Definitions> {
@@ -212,6 +215,9 @@ class Client<
   };
 }
 
+/**
+ * Create an independent typed client; start before get and close on teardown.
+ */
 export const createRuntimeConfig = <
   const Definitions extends RuntimeConfigKeyDefinitions,
 >(options: {

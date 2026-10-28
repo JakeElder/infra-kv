@@ -12,7 +12,11 @@ export const RuntimeConfigErrorCode = {
 export type RuntimeConfigErrorCode =
   (typeof RuntimeConfigErrorCode)[keyof typeof RuntimeConfigErrorCode];
 
+/**
+ * Machine-readable failure with an optional logical key and causal context.
+ */
 export class RuntimeConfigError extends Error {
+  /** @param options - optional cause and key; raw configuration values are excluded. */
   constructor(
     readonly code: RuntimeConfigErrorCode,
     options: { cause?: unknown; key?: string } = {},
@@ -28,6 +32,7 @@ export class RuntimeConfigError extends Error {
   readonly key?: string;
 }
 
+/** Format an error and its causal chain without including raw configuration values. */
 export const errorCause = (error: unknown): string => {
   if (!(error instanceof Error)) return String(error);
   if (error.cause === undefined) return error.message;

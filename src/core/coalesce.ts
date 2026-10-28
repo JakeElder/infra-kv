@@ -1,9 +1,15 @@
+/**
+ * Serialize task runs while retaining requests that arrive during active work.
+ */
 export class CoalescedTask {
   private requested = false;
   private running: Promise<void> | undefined;
 
   constructor(private readonly task: () => Promise<void>) {}
 
+  /**
+   * Request a run and return the shared drain promise for all queued callers.
+   */
   request = (): Promise<void> => {
     this.requested = true;
     this.running ??= this.drain();

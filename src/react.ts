@@ -87,6 +87,9 @@ const createBrowserStore = <Definitions extends RuntimeConfigKeyDefinitions>(
   };
 };
 
+/**
+ * Create a typed provider and key-selecting hook from shared app schemas.
+ */
 export const createReactRuntimeConfig = <
   const Definitions extends RuntimeConfigKeyDefinitions,
 >(

@@ -8,6 +8,7 @@ import type {
   RuntimeConfigAdapterHandlers,
 } from "../types";
 
+/** Create a local JSON-file adapter that watches the parent for atomic replacements. */
 export const createFileAdapter = (options: {
   path: string;
   debounceMs?: number;

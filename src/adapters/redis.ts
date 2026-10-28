@@ -5,12 +5,15 @@ import type {
   RuntimeConfigAdapterHandlers,
 } from "../types";
 
+/** Return the current-state Redis key for a namespaced logical key. */
 export const runtimeConfigRedisKey = (namespace: string, key: string): string =>
   `runtime-config:${namespace}:${key}`;
 
+/** Return the PubSub invalidation channel for a namespace. */
 export const runtimeConfigRedisChannel = (namespace: string): string =>
   `runtime-config:${namespace}:changes`;
 
+/** Create a Redis adapter with separate reader and reconnecting subscriber connections. */
 export const createRedisAdapter = (options: {
   url: string;
   namespace: string;

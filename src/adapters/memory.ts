@@ -3,6 +3,7 @@ import type {
   RuntimeConfigAdapterHandlers,
 } from "../types";
 
+/** Create an in-memory adapter whose set method stores raw JSON and invalidates a key. */
 export const createMemoryAdapter = (
   options: { values?: Record<string, string | undefined> } = {},
 ): MemoryRuntimeConfigAdapter => {
