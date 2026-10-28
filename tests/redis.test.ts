@@ -60,7 +60,15 @@ integration("redis adapter integration", () => {
       );
       expect(client.get("maintenance-mode")).toBe(true);
 
-      await admin.call("CLIENT", "KILL", "TYPE", "pubsub");
+      const clients = (await admin.call("CLIENT", "LIST")) as string;
+      const ids = clients
+        .split("\n")
+        .filter((line) => line.includes(`name=runtime-config:${namespace}:`))
+        .map((line) => line.match(/(?:^| )id=([0-9]+)/)?.[1]);
+      expect(ids.length).toBe(2);
+      for (const id of ids) {
+        await admin.call("CLIENT", "KILL", "ID", id!);
+      }
       await admin.set(key, "false");
       await eventually(
         () => expect(client.get("maintenance-mode")).toBe(false),

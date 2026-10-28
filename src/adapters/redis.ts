@@ -69,11 +69,16 @@ export const createRedisAdapter = (options: {
           handlers.onInvalidate(key);
         }
       });
-      subscriber.on("ready", () => {
+      const resyncWhenReady = () => {
         if (!started || closed) return;
+        if (reader.status !== "ready" || subscriber.status !== "ready") {
+          return;
+        }
         handlers.onConnection("reconnected");
         handlers.onResync();
-      });
+      };
+      reader.on("ready", resyncWhenReady);
+      subscriber.on("ready", resyncWhenReady);
 
       try {
         await Promise.all([reader.connect(), subscriber.connect()]);
