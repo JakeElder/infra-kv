@@ -1,0 +1,45 @@
+name: prerelease
+
+# Dev publishes immutable prereleases under the dev dist-tag. Stable
+# versions, git tags, changelogs, and the latest dist-tag belong to main.
+on:
+  push:
+    branches: [develop]
+
+concurrency:
+  group: prerelease-develop
+  cancel-in-progress: false
+
+jobs:
+  prerelease:
+    runs-on: self-hosted
+    if: ${{ !contains(github.event.head_commit.message, '[skip ci]') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: test + typecheck + build
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$PWD":/src -w /src oven/bun:1.4.3 \
+            sh -c "bun install --frozen-lockfile && bun test && bun run typecheck && bun run build && bun run format:check"
+
+      - name: compute prerelease version
+        id: ver
+        run: |
+          set -e
+          NEXT="$(svu next --always | sed 's/^v//')"
+          VERSION="${NEXT}-dev.${GITHUB_SHA::12}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: publish prerelease to gitea npm
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_WRITE_TOKEN }}
+        run: |
+          set -e
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/src -w /src \
+            -e NODE_AUTH_TOKEN -e VERSION \
+            node:22-slim \
+            sh -c "npm version $VERSION --no-git-tag-version --allow-same-version && npm publish --tag dev"

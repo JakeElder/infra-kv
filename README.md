@@ -242,7 +242,10 @@ TEST_VALKEY_URL=valkey://127.0.0.1:6379 bun run test:valkey
 ```
 
 It requires a disposable Valkey instance and covers atomic update/publication,
-invalid values, and reconnect resynchronization. CI starts an isolated Valkey
-container, runs all tests and checks, then follows the `infra-email-templates`
-release model: `svu`, npm publication to Gitea, changelog, release commit, and
+invalid values, and reconnect resynchronization. CI on `develop` runs the unit
+tests and checks, then publishes an immutable `<next>-dev.<sha>` prerelease
+under the `dev` npm dist-tag, without committing the prerelease version or
+creating a git tag. CI on `main` additionally runs the integration suite with
+an isolated Valkey container, then follows the `infra-email-templates` release
+model: `svu`, stable npm publication to Gitea, changelog, release commit, and
 tag. There is no image, Helm chart, or deployment.
