@@ -70,7 +70,7 @@ jobs:
       - name: publish to gitea npm
         env:
           VERSION: ${{ needs.version.outputs.version }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_WRITE_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_GITEA_WRITE_TOKEN }}
         run: |
           set -e
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/src -w /src \
