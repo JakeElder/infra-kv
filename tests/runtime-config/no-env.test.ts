@@ -16,7 +16,7 @@ const sourceFiles = async (directory: string): Promise<string[]> => {
 
 describe("package composition boundary", () => {
   test("source modules do not read process env", async () => {
-    const files = await sourceFiles(join(import.meta.dir, "../src"));
+    const files = await sourceFiles(join(import.meta.dir, "../../src"));
     const offenders: string[] = [];
     for (const file of files) {
       if ((await readFile(file, "utf8")).includes("process.env")) {

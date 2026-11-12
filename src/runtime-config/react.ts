@@ -11,35 +11,27 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import type {
-  RuntimeConfigKeyDefinitions,
-  RuntimeConfigValue,
-  RuntimeConfigValues,
-} from "./types";
+import type { KvKeyDefinitions, KvValue, KvValues } from "../types";
 
-export type { RuntimeConfigValues } from "./types";
-
-type PartialValues<Definitions extends RuntimeConfigKeyDefinitions> = Partial<
-  RuntimeConfigValues<Definitions>
+type PartialValues<Definitions extends KvKeyDefinitions> = Partial<
+  KvValues<Definitions>
 >;
 
-type BrowserStore<Definitions extends RuntimeConfigKeyDefinitions> = {
-  getAll(): RuntimeConfigValues<Definitions>;
-  get<Key extends keyof Definitions>(
-    key: Key,
-  ): RuntimeConfigValue<Definitions, Key>;
+type BrowserStore<Definitions extends KvKeyDefinitions> = {
+  getAll(): KvValues<Definitions>;
+  get<Key extends keyof Definitions>(key: Key): KvValue<Definitions, Key>;
   subscribeAll(listener: () => void): () => void;
   subscribe(key: keyof Definitions, listener: () => void): () => void;
   hydrate(values: PartialValues<Definitions>): void;
   connect(endpoint: string): () => void;
 };
 
-const createBrowserStore = <Definitions extends RuntimeConfigKeyDefinitions>(
+const createBrowserStore = <Definitions extends KvKeyDefinitions>(
   definitions: Definitions,
-  initialValues: RuntimeConfigValues<Definitions>,
+  initialValues: KvValues<Definitions>,
 ): BrowserStore<Definitions> => {
   const values: Record<string, unknown> = {};
-  let snapshot: RuntimeConfigValues<Definitions>;
+  let snapshot: KvValues<Definitions>;
   const listeners = new Map<string, Set<() => void>>();
   const snapshotListeners = new Set<() => void>();
 
@@ -54,7 +46,7 @@ const createBrowserStore = <Definitions extends RuntimeConfigKeyDefinitions>(
       for (const listener of listeners.get(name) ?? []) listener();
     }
     if (!changed) return;
-    snapshot = Object.freeze({ ...values }) as RuntimeConfigValues<Definitions>;
+    snapshot = Object.freeze({ ...values }) as KvValues<Definitions>;
     for (const listener of snapshotListeners) listener();
   };
 
@@ -62,8 +54,7 @@ const createBrowserStore = <Definitions extends RuntimeConfigKeyDefinitions>(
 
   return {
     getAll: () => snapshot,
-    get: (key) =>
-      values[String(key)] as RuntimeConfigValue<Definitions, typeof key>,
+    get: (key) => values[String(key)] as KvValue<Definitions, typeof key>,
     subscribeAll: (listener) => {
       snapshotListeners.add(listener);
       return () => snapshotListeners.delete(listener);
@@ -105,7 +96,7 @@ const createBrowserStore = <Definitions extends RuntimeConfigKeyDefinitions>(
  * Create a typed provider plus keyed and full-snapshot hooks from app schemas.
  */
 export const createReactRuntimeConfig = <
-  const Definitions extends RuntimeConfigKeyDefinitions,
+  const Definitions extends KvKeyDefinitions,
 >(
   definitions: Definitions,
 ) => {
@@ -116,7 +107,7 @@ export const createReactRuntimeConfig = <
     endpoint,
     children,
   }: {
-    initialValues: RuntimeConfigValues<Definitions>;
+    initialValues: KvValues<Definitions>;
     endpoint?: string;
     children?: ReactNode;
   }) => {
@@ -135,10 +126,10 @@ export const createReactRuntimeConfig = <
     return createElement(Context.Provider, { value: store }, children);
   };
 
-  function useRuntimeConfig(): RuntimeConfigValues<Definitions>;
+  function useRuntimeConfig(): KvValues<Definitions>;
   function useRuntimeConfig<Key extends keyof Definitions>(
     key: Key,
-  ): RuntimeConfigValue<Definitions, Key>;
+  ): KvValue<Definitions, Key>;
   function useRuntimeConfig(key?: keyof Definitions) {
     const store = useContext(Context);
     if (!store) {

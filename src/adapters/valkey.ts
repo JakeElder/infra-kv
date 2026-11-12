@@ -1,35 +1,34 @@
 import { Valkey, type RedisOptions as ValkeyOptions } from "iovalkey";
-import { RuntimeConfigError } from "../errors";
-import type {
-  RuntimeConfigAdapter,
-  RuntimeConfigAdapterHandlers,
-} from "../types";
+import { KvError } from "../errors";
+import type { KvAdapter, KvAdapterHandlers } from "../types";
 
-/** Return the current-state Valkey key for a namespaced logical key. */
-export const runtimeConfigValkeyKey = (
-  namespace: string,
-  key: string,
-): string => `runtime-config:${namespace}:${key}`;
+/** Return the current-state key for a namespaced logical key. */
+export const kvKey = (prefix: string, namespace: string, key: string): string =>
+  `${prefix}:${namespace}:${key}`;
 
 /** Return the PubSub invalidation channel for a namespace. */
-export const runtimeConfigValkeyChannel = (namespace: string): string =>
-  `runtime-config:${namespace}:changes`;
+export const kvChannel = (prefix: string, namespace: string): string =>
+  `${prefix}:${namespace}:changes`;
 
 /** Create a Valkey adapter with separate reader and reconnecting subscriber connections. */
 export const createValkeyAdapter = (options: {
   url: string;
+  prefix: string;
   namespace: string;
   retryDelayMs?: number;
-}): RuntimeConfigAdapter => {
+}): KvAdapter => {
   if (
     options.namespace.length === 0 ||
     options.namespace.includes(":") ||
     /\s/.test(options.namespace)
   ) {
-    throw new RuntimeConfigError("INVALID_NAMESPACE");
+    throw new KvError("INVALID_NAMESPACE");
+  }
+  if (options.prefix.length === 0 || /\s/.test(options.prefix)) {
+    throw new KvError("INVALID_PREFIX");
   }
 
-  const channel = runtimeConfigValkeyChannel(options.namespace);
+  const channel = kvChannel(options.prefix, options.namespace);
   const retryDelayMs = options.retryDelayMs ?? 1_000;
   const common: ValkeyOptions = {
     lazyConnect: true,
@@ -38,11 +37,11 @@ export const createValkeyAdapter = (options: {
   };
   const reader = new Valkey(options.url, {
     ...common,
-    connectionName: `runtime-config:${options.namespace}:reader`,
+    connectionName: `${options.prefix}:${options.namespace}:reader`,
   });
   const subscriber = new Valkey(options.url, {
     ...common,
-    connectionName: `runtime-config:${options.namespace}:subscriber`,
+    connectionName: `${options.prefix}:${options.namespace}:subscriber`,
   });
   const reported = new WeakSet<object>();
   let started = false;
@@ -90,18 +89,18 @@ export const createValkeyAdapter = (options: {
       } catch (error) {
         reader.disconnect();
         subscriber.disconnect();
-        throw new RuntimeConfigError("ADAPTER_FAILURE", { cause: error });
+        throw new KvError("ADAPTER_FAILURE", { cause: error });
       }
     },
     read: async (key) => {
-      if (closed) throw new RuntimeConfigError("CLOSED", { key });
+      if (closed) throw new KvError("CLOSED", { key });
       try {
         return (
-          (await reader.get(runtimeConfigValkeyKey(options.namespace, key))) ??
+          (await reader.get(kvKey(options.prefix, options.namespace, key))) ??
           undefined
         );
       } catch (error) {
-        throw new RuntimeConfigError("ADAPTER_FAILURE", {
+        throw new KvError("ADAPTER_FAILURE", {
           cause: error,
           key,
         });

@@ -2,17 +2,14 @@ import { watch, type FSWatcher } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
 import { dirname, basename } from "node:path";
 import { clearTimeout, setTimeout } from "node:timers";
-import { RuntimeConfigError } from "../errors";
-import type {
-  RuntimeConfigAdapter,
-  RuntimeConfigAdapterHandlers,
-} from "../types";
+import { KvError } from "../../errors";
+import type { KvAdapter, KvAdapterHandlers } from "../../types";
 
 /** Create a local JSON-file adapter that watches the parent for atomic replacements. */
 export const createFileAdapter = (options: {
   path: string;
   debounceMs?: number;
-}): RuntimeConfigAdapter => {
+}): KvAdapter => {
   const debounceMs = options.debounceMs ?? 25;
   const parent = dirname(options.path);
   const filename = basename(options.path);
@@ -23,7 +20,7 @@ export const createFileAdapter = (options: {
   let loadedDocument = false;
 
   return {
-    start: async (nextKeys, handlers: RuntimeConfigAdapterHandlers) => {
+    start: async (nextKeys, handlers: KvAdapterHandlers) => {
       closed = false;
       keys = nextKeys;
       await mkdir(parent, { recursive: true });
@@ -51,14 +48,14 @@ export const createFileAdapter = (options: {
         ) {
           return undefined;
         }
-        throw new RuntimeConfigError("ADAPTER_FAILURE", { cause: error, key });
+        throw new KvError("ADAPTER_FAILURE", { cause: error, key });
       }
 
       let document: unknown;
       try {
         document = JSON.parse(text);
       } catch {
-        throw new RuntimeConfigError("INVALID_DOCUMENT", {
+        throw new KvError("INVALID_DOCUMENT", {
           cause: new Error("invalid JSON"),
           key,
         });
@@ -68,7 +65,7 @@ export const createFileAdapter = (options: {
         typeof document !== "object" ||
         Array.isArray(document)
       ) {
-        throw new RuntimeConfigError("INVALID_DOCUMENT", { key });
+        throw new KvError("INVALID_DOCUMENT", { key });
       }
       loadedDocument = true;
       if (!Object.hasOwn(document, key)) return undefined;

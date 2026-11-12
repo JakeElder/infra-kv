@@ -1,18 +1,15 @@
-import type {
-  MemoryRuntimeConfigAdapter,
-  RuntimeConfigAdapterHandlers,
-} from "../types";
+import type { KvAdapterHandlers, KvMemoryAdapter } from "../types";
 
 /** Create an in-memory adapter whose set method stores raw JSON and invalidates a key. */
 export const createMemoryAdapter = (
   options: { values?: Record<string, string | undefined> } = {},
-): MemoryRuntimeConfigAdapter => {
+): KvMemoryAdapter => {
   const values = new Map<string, string>(
     Object.entries(options.values ?? {}).filter(
       (entry): entry is [string, string] => entry[1] !== undefined,
     ),
   );
-  let handlers: RuntimeConfigAdapterHandlers | undefined;
+  let handlers: KvAdapterHandlers | undefined;
 
   return {
     start: async (_keys, nextHandlers) => {

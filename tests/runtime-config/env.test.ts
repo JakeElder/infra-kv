@@ -6,7 +6,7 @@ import { Type } from "@sinclair/typebox";
 import {
   createRuntimeConfigAdapterFromEnv,
   createRuntimeConfigFromEnv,
-} from "../src/index";
+} from "../../src/runtime-config";
 
 const keys = {
   "maintenance-mode": { schema: Type.Boolean(), defaultValue: false },

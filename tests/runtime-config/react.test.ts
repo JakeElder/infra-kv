@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { Type } from "@sinclair/typebox";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
-import { createReactRuntimeConfig } from "../src/react";
+import { createReactRuntimeConfig } from "../../src/runtime-config/react";
 
 const keys = {
   "maintenance-mode": { schema: Type.Boolean(), defaultValue: false },

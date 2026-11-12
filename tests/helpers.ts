@@ -1,4 +1,7 @@
-import type { RuntimeConfigLogFields, RuntimeConfigLogger } from "../src/index";
+import type {
+  KvLogFields as RuntimeConfigLogFields,
+  KvLogger as RuntimeConfigLogger,
+} from "../src";
 
 export type LogRecord = {
   level: string;

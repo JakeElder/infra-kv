@@ -1,12 +1,7 @@
 import { createFileAdapter } from "./adapters/file";
-import { createValkeyAdapter } from "./adapters/valkey";
-import { createRuntimeConfig } from "./client";
-import type {
-  RuntimeConfigAdapter,
-  RuntimeConfigClient,
-  RuntimeConfigKeyDefinitions,
-  RuntimeConfigLogger,
-} from "./types";
+import { createValkeyAdapter } from "./valkey";
+import { createKvClient } from "../client";
+import type { KvAdapter, KvClient, KvKeyDefinitions, KvLogger } from "../types";
 
 /** Explicit environment settings accepted by the composition helpers. */
 export type RuntimeConfigEnvironment = {
@@ -19,7 +14,7 @@ export type RuntimeConfigEnvironment = {
 /** Select a file or Valkey adapter without reading global environment state. */
 export const createRuntimeConfigAdapterFromEnv = (
   env: RuntimeConfigEnvironment,
-): RuntimeConfigAdapter => {
+): KvAdapter => {
   const backend = env.RUNTIME_CONFIG_BACKEND ?? "file";
   if (backend === "file") {
     return createFileAdapter({
@@ -47,14 +42,15 @@ export const createRuntimeConfigAdapterFromEnv = (
 
 /** Create a typed client from explicit environment settings and application-owned keys. */
 export const createRuntimeConfigFromEnv = <
-  const Definitions extends RuntimeConfigKeyDefinitions,
+  const Definitions extends KvKeyDefinitions,
 >(options: {
   env: RuntimeConfigEnvironment;
   keys: Definitions;
-  log?: RuntimeConfigLogger;
-}): RuntimeConfigClient<Definitions> =>
-  createRuntimeConfig({
+  log?: KvLogger;
+}): KvClient<Definitions> =>
+  createKvClient({
     adapter: createRuntimeConfigAdapterFromEnv(options.env),
     keys: options.keys,
     log: options.log,
+    events: { name: "runtime config" },
   });

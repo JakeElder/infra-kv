@@ -1,9 +1,9 @@
 import { Value } from "@sinclair/typebox/value";
 import type { TSchema } from "@sinclair/typebox";
-import { RuntimeConfigError } from "../errors";
+import { KvError } from "../errors";
 
 export type DecodeResult =
-  { ok: true; value: unknown } | { ok: false; error: RuntimeConfigError };
+  { ok: true; value: unknown } | { ok: false; error: KvError };
 
 export const decodeRawValue = (
   schema: TSchema,
@@ -16,7 +16,7 @@ export const decodeRawValue = (
   } catch {
     return {
       ok: false,
-      error: new RuntimeConfigError("INVALID_VALUE", {
+      error: new KvError("INVALID_VALUE", {
         cause: new Error("invalid JSON"),
         key,
       }),
@@ -27,7 +27,7 @@ export const decodeRawValue = (
   } catch (error) {
     return {
       ok: false,
-      error: new RuntimeConfigError("INVALID_VALUE", { cause: error, key }),
+      error: new KvError("INVALID_VALUE", { cause: error, key }),
     };
   }
 };

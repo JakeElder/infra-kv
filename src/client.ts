@@ -1,19 +1,18 @@
-import { ConfigStore } from "./core/store";
+import { KvStore } from "./core/store";
 import { CoalescedTask } from "./core/coalesce";
-import { RuntimeConfigError } from "./errors";
-import { causeFields, emit, silentLogger } from "./events";
+import { KvError } from "./errors";
+import { causeFields, createEventCatalog, emit, silentLogger } from "./events";
+import type { KvEventCatalog } from "./events";
 import type {
-  RuntimeConfigAdapter,
-  RuntimeConfigChange,
-  RuntimeConfigClient,
-  RuntimeConfigKeyDefinitions,
-  RuntimeConfigLogger,
-  RuntimeConfigValue,
-  RuntimeConfigValues,
-  RuntimeConfigWatcher,
-  RuntimeConfigWatchHandle,
+  KvAdapter,
+  KvChange,
+  KvClient,
+  KvKeyDefinitions,
+  KvLogger,
+  KvValue,
+  KvWatchHandle,
+  KvWatcher,
 } from "./types";
-
 type StoredWatcher = (change: {
   value: unknown;
   previousValue: unknown;
@@ -23,10 +22,10 @@ type StoredWatcher = (change: {
  * Typed client lifecycle over hydrated state, watchers, and backend resync.
  */
 class Client<
-  Definitions extends RuntimeConfigKeyDefinitions,
-> implements RuntimeConfigClient<Definitions> {
-  private readonly store: ConfigStore<Definitions>;
-  private readonly log: RuntimeConfigLogger;
+  Definitions extends KvKeyDefinitions,
+> implements KvClient<Definitions> {
+  private readonly store: KvStore<Definitions>;
+  private readonly log: KvLogger;
   private readonly keys: (keyof Definitions)[];
   private readonly keysByName: Map<string, keyof Definitions>;
   private readonly refreshers = new Map<keyof Definitions, CoalescedTask>();
@@ -35,11 +34,12 @@ class Client<
   private startPromise: Promise<void> | undefined;
 
   constructor(
-    private readonly adapter: RuntimeConfigAdapter,
+    private readonly adapter: KvAdapter,
     private readonly definitions: Definitions,
-    log: RuntimeConfigLogger | undefined,
+    log: KvLogger | undefined,
+    private readonly catalog: KvEventCatalog,
   ) {
-    this.store = new ConfigStore(definitions);
+    this.store = new KvStore(definitions);
     this.log = log ?? silentLogger;
     this.keys = Object.keys(definitions) as (keyof Definitions)[];
     this.keysByName = new Map(this.keys.map((key) => [String(key), key]));
@@ -50,7 +50,7 @@ class Client<
 
   start = (): Promise<void> => {
     if (this.status === "closed") {
-      return Promise.reject(new RuntimeConfigError("CLOSED"));
+      return Promise.reject(new KvError("CLOSED"));
     }
     if (this.status === "running") return Promise.resolve();
     if (this.startPromise) return this.startPromise;
@@ -60,16 +60,16 @@ class Client<
     return this.startPromise;
   };
 
-  get(): RuntimeConfigValues<Definitions>;
-  get<Key extends keyof Definitions>(
-    key: Key,
-  ): RuntimeConfigValue<Definitions, Key>;
+  get(): { readonly [Key in keyof Definitions]: KvValue<Definitions, Key> };
+  get<Key extends keyof Definitions>(key: Key): KvValue<Definitions, Key>;
   get<Key extends keyof Definitions>(
     key?: Key,
-  ): RuntimeConfigValues<Definitions> | RuntimeConfigValue<Definitions, Key> {
-    if (this.status === "closed") throw new RuntimeConfigError("CLOSED");
+  ):
+    | { readonly [Key in keyof Definitions]: KvValue<Definitions, Key> }
+    | KvValue<Definitions, Key> {
+    if (this.status === "closed") throw new KvError("CLOSED");
     if (this.status !== "running") {
-      throw new RuntimeConfigError(
+      throw new KvError(
         "NOT_STARTED",
         key === undefined ? {} : { key: String(key) },
       );
@@ -79,11 +79,11 @@ class Client<
 
   watch = <Key extends keyof Definitions>(
     key: Key,
-    watcher: RuntimeConfigWatcher<Definitions, Key>,
-  ): RuntimeConfigWatchHandle => {
-    if (this.status === "closed") throw new RuntimeConfigError("CLOSED");
+    watcher: KvWatcher<Definitions, Key>,
+  ): KvWatchHandle => {
+    if (this.status === "closed") throw new KvError("CLOSED");
     if (!this.keysByName.has(String(key))) {
-      throw new RuntimeConfigError("INVALID_DEFINITION", { key: String(key) });
+      throw new KvError("INVALID_DEFINITION", { key: String(key) });
     }
     const stored = watcher as unknown as StoredWatcher;
     const watchers = this.watchers.get(key) ?? new Set<StoredWatcher>();
@@ -123,11 +123,11 @@ class Client<
         onConnection: (state, error) => {
           if (this.status === "closed") return;
           if (state === "connected") {
-            emit(this.log, "runtime-config.connection.connected", {});
+            emit(this.log, this.catalog, "connection.connected", {});
           } else if (state === "reconnected") {
-            emit(this.log, "runtime-config.connection.reconnected", {});
+            emit(this.log, this.catalog, "connection.reconnected", {});
           } else {
-            emit(this.log, "runtime-config.connection.disconnected", {
+            emit(this.log, this.catalog, "connection.disconnected", {
               cause: error instanceof Error ? error.message : String(error),
             });
           }
@@ -143,7 +143,7 @@ class Client<
       }
     } catch (error) {
       await this.close();
-      throw new RuntimeConfigError("HYDRATE_FAILED", { cause: error });
+      throw new KvError("HYDRATE_FAILED", { cause: error });
     }
   };
 
@@ -153,7 +153,7 @@ class Client<
       .get(key)!
       .request()
       .catch((error) => {
-        emit(this.log, "runtime-config.refresh.failed", {
+        emit(this.log, this.catalog, "refresh.failed", {
           key: String(key),
           ...causeFields(error),
         });
@@ -168,7 +168,7 @@ class Client<
       raw = await this.adapter.read(String(key));
     } catch (error) {
       if (this.status === "starting") throw error;
-      emit(this.log, "runtime-config.refresh.failed", {
+      emit(this.log, this.catalog, "refresh.failed", {
         key: String(key),
         ...causeFields(error),
       });
@@ -178,7 +178,7 @@ class Client<
     const result = this.store.apply(key, raw);
     if (result.status === "invalid") {
       if (this.status === "starting") throw result.error;
-      emit(this.log, "runtime-config.value.invalid", {
+      emit(this.log, this.catalog, "value.invalid", {
         key: String(key),
         ...causeFields(result.error),
       });
@@ -186,7 +186,9 @@ class Client<
     }
     if (this.status !== "running" || result.status === "unchanged") return;
 
-    emit(this.log, "runtime-config.value.changed", { key: String(key) });
+    emit(this.log, this.catalog, "value.changed", {
+      key: String(key),
+    });
     const watchers = this.watchers.get(key);
     if (!watchers) return;
     for (const watcher of watchers) {
@@ -210,12 +212,12 @@ class Client<
   private readonly callWatcher = <Key extends keyof Definitions>(
     key: Key,
     watcher: StoredWatcher,
-    change: RuntimeConfigChange<Definitions, Key>,
+    change: KvChange<Definitions, Key>,
   ): void => {
     try {
       watcher(change);
     } catch (error) {
-      emit(this.log, "runtime-config.watcher.failed", {
+      emit(this.log, this.catalog, "watcher.failed", {
         key: String(key),
         ...causeFields(error),
       });
@@ -226,11 +228,20 @@ class Client<
 /**
  * Create an independent typed client; start before get and close on teardown.
  */
-export const createRuntimeConfig = <
-  const Definitions extends RuntimeConfigKeyDefinitions,
+export const createKvClient = <
+  const Definitions extends KvKeyDefinitions,
 >(options: {
-  adapter: RuntimeConfigAdapter;
+  adapter: KvAdapter;
   keys: Definitions;
-  log?: RuntimeConfigLogger;
-}): RuntimeConfigClient<Definitions> =>
-  new Client(options.adapter, options.keys, options.log);
+  log?: KvLogger;
+  /** Message noun for log lines; defaults to "kv". */
+  events?: { name: string };
+}): KvClient<Definitions> => {
+  const events = options.events ?? { name: "kv" };
+  return new Client(
+    options.adapter,
+    options.keys,
+    options.log,
+    createEventCatalog(events.name),
+  );
+};

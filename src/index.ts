@@ -1,30 +1,22 @@
-export { createRuntimeConfig } from "./client";
-export {
-  createRuntimeConfigAdapterFromEnv,
-  createRuntimeConfigFromEnv,
-} from "./env";
-export type { RuntimeConfigEnvironment } from "./env";
+export { createKvClient } from "./client";
 export { createMemoryAdapter } from "./adapters/memory";
-export { createFileAdapter } from "./adapters/file";
-export {
-  createValkeyAdapter,
-  runtimeConfigValkeyChannel,
-  runtimeConfigValkeyKey,
-} from "./adapters/valkey";
-export { RuntimeConfigError, RuntimeConfigErrorCode } from "./errors";
+export { createValkeyAdapter, kvChannel, kvKey } from "./adapters/valkey";
+export { KvError, KvErrorCode, errorCause } from "./errors";
+export { causeFields, createEventCatalog, emit, silentLogger } from "./events";
+export type { KvEventCatalog, KvEventDefinition } from "./events";
 export type {
-  MemoryRuntimeConfigAdapter,
-  RuntimeConfigAdapter,
-  RuntimeConfigAdapterHandlers,
-  RuntimeConfigChange,
-  RuntimeConfigClient,
-  RuntimeConfigConnectionState,
-  RuntimeConfigKeyDefinition,
-  RuntimeConfigKeyDefinitions,
-  RuntimeConfigLogFields,
-  RuntimeConfigLogger,
-  RuntimeConfigValue,
-  RuntimeConfigValues,
-  RuntimeConfigWatcher,
-  RuntimeConfigWatchHandle,
+  KvAdapter,
+  KvAdapterHandlers,
+  KvChange,
+  KvClient,
+  KvConnectionState,
+  KvKeyDefinition,
+  KvKeyDefinitions,
+  KvLogFields,
+  KvLogger,
+  KvMemoryAdapter,
+  KvValue,
+  KvValues,
+  KvWatchHandle,
+  KvWatcher,
 } from "./types";

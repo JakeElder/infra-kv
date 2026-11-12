@@ -6,8 +6,8 @@ import {
   RuntimeConfigError,
   type RuntimeConfigAdapter,
   type RuntimeConfigAdapterHandlers,
-} from "../src/index";
-import { eventually, testLogger } from "./helpers";
+} from "../../src/runtime-config";
+import { eventually, testLogger } from "../helpers";
 
 const keys = {
   "maintenance-mode": { schema: Type.Boolean(), defaultValue: false },

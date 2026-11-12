@@ -3,8 +3,11 @@ import { mkdtemp, rm, unlink, writeFile, rename } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { Type } from "@sinclair/typebox";
-import { createFileAdapter, createRuntimeConfig } from "../src/index";
-import { eventually, testLogger } from "./helpers";
+import {
+  createFileAdapter,
+  createRuntimeConfig,
+} from "../../src/runtime-config";
+import { eventually, testLogger } from "../helpers";
 
 const directories: string[] = [];
 afterEach(async () => {

@@ -1,65 +1,62 @@
-import type { RuntimeConfigLogger } from "./types";
+import type { KvLogger } from "./types";
 import { errorCause } from "./errors";
 
-export type RuntimeConfigEventFields = {
-  "runtime-config.connection.connected": Record<string, never>;
-  "runtime-config.connection.disconnected": { cause: string };
-  "runtime-config.connection.reconnected": Record<string, never>;
-  "runtime-config.value.changed": { key: string };
-  "runtime-config.value.invalid": { key: string; cause: string };
-  "runtime-config.refresh.failed": { key: string; cause: string };
-  "runtime-config.watcher.failed": { key: string; cause: string };
+export type KvEventDefinition = {
+  level: "info" | "warn" | "error";
+  message: string;
 };
+export type KvEventCatalog = Record<string, KvEventDefinition>;
 
-const definitions: {
-  [Event in keyof RuntimeConfigEventFields]: {
-    level: "info" | "warn" | "error";
-    message: string;
-  };
-} = {
-  "runtime-config.connection.connected": {
+/**
+ * Event levels and messages for one registry; `name` reads inside messages.
+ * Keys are internal identifiers; fields must exclude raw values.
+ */
+export const createEventCatalog = (name: string): KvEventCatalog => ({
+  "connection.connected": {
     level: "info",
-    message: "runtime config connected",
+    message: `${name} connected`,
   },
-  "runtime-config.connection.disconnected": {
+  "connection.disconnected": {
     level: "warn",
-    message: "runtime config disconnected",
+    message: `${name} disconnected`,
   },
-  "runtime-config.connection.reconnected": {
+  "connection.reconnected": {
     level: "info",
-    message: "runtime config reconnected",
+    message: `${name} reconnected`,
   },
-  "runtime-config.value.changed": {
+  "value.changed": {
     level: "info",
-    message: "runtime config value changed",
+    message: `${name} value changed`,
   },
-  "runtime-config.value.invalid": {
+  "value.invalid": {
     level: "warn",
-    message: "runtime config value invalid; retaining last known good value",
+    message: `${name} value invalid; retaining last known good value`,
   },
-  "runtime-config.refresh.failed": {
+  "refresh.failed": {
     level: "error",
-    message: "runtime config refresh failed; retaining last known good value",
+    message: `${name} refresh failed; retaining last known good value`,
   },
-  "runtime-config.watcher.failed": {
+  "watcher.failed": {
     level: "error",
-    message: "runtime config watcher failed",
+    message: `${name} watcher failed`,
   },
-};
+});
 
-export const silentLogger: RuntimeConfigLogger = {
+export const silentLogger: KvLogger = {
   debug: () => {},
   info: () => {},
   warn: () => {},
   error: () => {},
 };
 
-export const emit = <Event extends keyof RuntimeConfigEventFields>(
-  log: RuntimeConfigLogger,
-  event: Event,
-  fields: RuntimeConfigEventFields[Event],
+export const emit = (
+  log: KvLogger,
+  catalog: KvEventCatalog,
+  event: string,
+  fields: Record<string, unknown>,
 ): void => {
-  const definition = definitions[event];
+  const definition = catalog[event];
+  if (definition === undefined) return;
   log[definition.level](fields, definition.message);
 };
 

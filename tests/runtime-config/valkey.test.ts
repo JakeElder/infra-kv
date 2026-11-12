@@ -6,8 +6,8 @@ import {
   createRuntimeConfig,
   runtimeConfigValkeyChannel,
   runtimeConfigValkeyKey,
-} from "../src/index";
-import { eventually, testLogger } from "./helpers";
+} from "../../src/runtime-config";
+import { eventually, testLogger } from "../helpers";
 
 const url = process.env.TEST_VALKEY_URL;
 const integration = url ? describe : describe.skip;

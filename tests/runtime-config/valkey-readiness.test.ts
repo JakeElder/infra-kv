@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import { afterEach, expect, mock, test } from "bun:test";
-import type { RuntimeConfigAdapterHandlers } from "../src/types";
+import type { KvAdapterHandlers as RuntimeConfigAdapterHandlers } from "../../src";
 
 class FakeValkey extends EventEmitter {
   static instances: FakeValkey[] = [];
@@ -38,10 +38,10 @@ afterEach(() => {
 
 test("resyncs after both Valkey connections recover", async () => {
   mock.module("iovalkey", () => ({ Valkey: FakeValkey }));
-  const modulePath = `../src/adapters/valkey.ts?readiness=${crypto.randomUUID()}`;
+  const modulePath = `../../src/runtime-config/valkey.ts?readiness=${crypto.randomUUID()}`;
   const { createValkeyAdapter } = (await import(
     modulePath
-  )) as typeof import("../src/adapters/valkey");
+  )) as typeof import("../../src/runtime-config/valkey");
   mock.restore();
 
   const adapter = createValkeyAdapter({

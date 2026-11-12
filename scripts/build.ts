@@ -11,8 +11,16 @@ await Bun.build({
 });
 
 await Bun.build({
-  entrypoints: ["src/react.ts"],
-  outdir: "dist",
+  entrypoints: ["src/runtime-config/index.ts"],
+  outdir: "dist/runtime-config",
+  target: "node",
+  format: "esm",
+  packages: "external",
+});
+
+await Bun.build({
+  entrypoints: ["src/runtime-config/react.ts"],
+  outdir: "dist/runtime-config",
   target: "browser",
   format: "esm",
   packages: "external",

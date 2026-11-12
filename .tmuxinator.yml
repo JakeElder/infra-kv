@@ -1,5 +1,5 @@
-name: "infra-runtime-config"
-tmux_options: -L infra-runtime-config
+name: "infra-kv"
+tmux_options: -L infra-kv
 
 windows:
   - Vim: vim

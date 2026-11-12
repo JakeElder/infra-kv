@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { CoalescedTask } from "../src/core/coalesce";
+import { CoalescedTask } from "../../src/core/coalesce";
 
 describe("CoalescedTask", () => {
   test("drains a pending request after a failed active task", async () => {
